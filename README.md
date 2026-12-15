@@ -26,16 +26,17 @@ Implemented:
 - SHA-256 and file-size verification before extraction.
 - Safe extraction into MailLauncher's private app storage.
 - Runtime status and download progress in the app.
-- OpenGL ES 2.0 surface with GPU renderer detection and first-frame confirmation.
+- OpenGL ES 2.0 voxel-style rotating cube preview and GPU renderer detection.
 - Landscape game screen with touch-control overlay.
+- Official Minecraft Java version manifest lookup and SHA-1-verified download of the latest listed Alpha client JAR.
 
 Not implemented yet:
-- Minecraft version metadata and game-file downloads.
+- Complete Minecraft version installation, including all required libraries and runtime integration.
 - Pack200 processing and the native JVM launch bridge.
 - Minecraft graphics renderer, LWJGL 2, and audio integration.
 - Actual Minecraft launching.
 
-The OpenGL ES screen currently clears the display and reports the active GPU renderer. It is a graphics-surface test, not the Minecraft renderer. Installing Java and initializing OpenGL are only parts of the launcher. **The current build cannot launch Minecraft yet.**
+The OpenGL ES screen currently renders a rotating voxel-style cube as a GPU test, not the Minecraft world renderer. The downloader retrieves only the official Alpha client JAR and its version metadata; required libraries, full runtime integration, and account authentication are not implemented. A valid Minecraft Java Edition licence is required to play. **The current build cannot launch Minecraft yet.**
 
 ## Build from Termux
 
