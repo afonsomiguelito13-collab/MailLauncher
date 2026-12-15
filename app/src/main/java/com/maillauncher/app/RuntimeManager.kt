@@ -81,6 +81,16 @@ object RuntimeManager {
                 }
                 if (!hasJvm) throw IOException("O pacote não contém libjvm.so.")
 
+                val releaseFile = File(javaHome, "release")
+                if (!releaseFile.isFile) {
+                    throw IOException("O pacote não contém os metadados do Java.")
+                }
+                val releaseInfo = releaseFile.readText()
+                if (!releaseInfo.contains("JAVA_VERSION=\\"1.8") ||
+                    !releaseInfo.contains("OS_ARCH=\\"aarch64")) {
+                    throw IOException("O runtime não corresponde a Java 8 ARM64.")
+                }
+
                 val relativeHome = staging.toPath()
                     .relativize(javaHome.toPath())
                     .toString()
