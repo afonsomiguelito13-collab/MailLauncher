@@ -27,6 +27,9 @@ class MainActivity : Activity() {
     private lateinit var javaProgressText: TextView
     private lateinit var installJavaButton: Button
     private var installingJava = false
+    private var downloadingMinecraft = false
+    private lateinit var minecraftDownloadButton: Button
+    private lateinit var minecraftDownloadStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -151,13 +154,62 @@ class MainActivity : Activity() {
             )
         )
 
+        content.addView(space(16))
+        val downloadCard = card()
+        downloadCard.addView(label("MINECRAFT ALPHA", 11, secondaryText, true))
+        downloadCard.addView(space(10))
+        downloadCard.addView(label("Cliente oficial • versão Alpha mais recente disponível", 14, primaryText))
+        downloadCard.addView(space(10))
+        minecraftDownloadStatus = label("Ainda não descarregado", 12, secondaryText)
+        downloadCard.addView(minecraftDownloadStatus)
+        downloadCard.addView(space(10))
+        minecraftDownloadButton = Button(this).apply {
+            text = "DESCARREGAR MINECRAFT ALPHA"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(primaryText)
+            background = rounded(accentColor, 12)
+            setOnClickListener { downloadMinecraftAlpha() }
+        }
+        downloadCard.addView(minecraftDownloadButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(50)
+        ))
+        content.addView(downloadCard)
+
         content.addView(space(24))
-        content.addView(label("MAILLAUNCHER  •  0.4.0", 12, secondaryText))
+        content.addView(label("MAILLAUNCHER  •  0.5.0", 12, secondaryText))
 
         return ScrollView(this).apply {
             isFillViewport = true
             addView(content)
         }
+    }
+
+    private fun downloadMinecraftAlpha() {
+        if (downloadingMinecraft) return
+        downloadingMinecraft = true
+        minecraftDownloadButton.isEnabled = false
+        minecraftDownloadButton.text = "A DESCARREGAR…"
+        minecraftDownloadStatus.text = "A ligar aos servidores oficiais…"
+        MinecraftVersionManager.downloadLatestAlpha(
+            context = this,
+            onProgress = { message ->
+                runOnUiThread { minecraftDownloadStatus.text = message }
+            },
+            onComplete = { result ->
+                downloadingMinecraft = false
+                minecraftDownloadButton.isEnabled = true
+                result.onSuccess { download ->
+                    minecraftDownloadButton.text = "MINECRAFT ${download.versionId} DESCARREGADO"
+                    minecraftDownloadStatus.text = "Cliente guardado na pasta privada do MailLauncher."
+                    Toast.makeText(this, "Cliente Alpha descarregado e verificado!", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    minecraftDownloadButton.text = "TENTAR NOVAMENTE"
+                    minecraftDownloadStatus.text = error.message ?: "Não foi possível descarregar."
+                    Toast.makeText(this, error.message ?: "Download falhou.", Toast.LENGTH_LONG).show()
+                }
+            }
+        )
     }
 
     private fun installJava8() {
