@@ -56,9 +56,9 @@ object MinecraftVersionManager {
                 onProgress("A descarregar o cliente oficial de $id…")
                 downloadHttps(clientUrl, temporary, 64L * 1024 * 1024) { bytes, total ->
                     val message = if (total > 0) {
-                        "Minecraft $id • \${bytes / 1024} / \${total / 1024} KB"
+                        "Minecraft $id • ${bytes / 1024} / ${total / 1024} KB"
                     } else {
-                        "Minecraft $id • \${bytes / 1024} KB"
+                        "Minecraft $id • ${bytes / 1024} KB"
                     }
                     onProgress(message)
                 }
@@ -80,7 +80,8 @@ object MinecraftVersionManager {
         val connection = openHttps(address)
         try {
             connection.connect()
-            check(connection.responseCode in 200..299) { "Servidor respondeu \${connection.responseCode}." }
+            check(connection.url.protocol == "https") { "O servidor tentou sair de HTTPS." }
+            check(connection.responseCode in 200..299) { "Servidor respondeu ${connection.responseCode}." }
             val length = connection.contentLengthLong
             check(length <= maxBytes || length < 0) { "Resposta demasiado grande." }
             val bytes = connection.inputStream.use { input ->
@@ -111,7 +112,8 @@ object MinecraftVersionManager {
         val connection = openHttps(address)
         try {
             connection.connect()
-            check(connection.responseCode in 200..299) { "Download falhou: HTTP \${connection.responseCode}." }
+            check(connection.url.protocol == "https") { "O servidor tentou sair de HTTPS." }
+            check(connection.responseCode in 200..299) { "Download falhou: HTTP ${connection.responseCode}." }
             val total = connection.contentLengthLong
             check(total <= maxBytes || total < 0) { "O cliente excede o limite de 64 MB." }
             BufferedInputStream(connection.inputStream).use { input ->
