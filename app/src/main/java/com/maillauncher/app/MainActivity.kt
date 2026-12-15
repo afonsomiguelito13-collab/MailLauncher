@@ -152,7 +152,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(space(24))
-        content.addView(label("MAILLAUNCHER  •  0.3.0", 12, secondaryText))
+        content.addView(label("MAILLAUNCHER  •  0.4.0", 12, secondaryText))
 
         return ScrollView(this).apply {
             isFillViewport = true
