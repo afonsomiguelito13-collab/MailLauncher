@@ -48,7 +48,22 @@ class MainActivity : Activity() {
         content.addView(label("Minecraft,\ncomo antigamente.", 30, primaryText, true))
         content.addView(space(10))
         content.addView(label("A tua viagem começa na era Alpha.", 15, secondaryText))
-        content.addView(space(28))
+        content.addView(space(20))
+
+        val playButton = Button(this).apply {
+            text = "▶  JOGAR"
+            isAllCaps = false
+            textSize = 17f
+            setTextColor(primaryText)
+            background = rounded(accentColor, 14)
+            setOnClickListener {
+                startActivity(android.content.Intent(this@MainActivity, GameActivity::class.java))
+            }
+        }
+        content.addView(playButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(58)
+        ))
+        content.addView(space(24))
 
         val versionCard = card()
         versionCard.addView(label("PERFIL ATUAL", 11, secondaryText, true))
@@ -137,7 +152,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(space(24))
-        content.addView(label("MAILLAUNCHER  •  0.2.0", 12, secondaryText))
+        content.addView(label("MAILLAUNCHER  •  0.3.0", 12, secondaryText))
 
         return ScrollView(this).apply {
             isFillViewport = true
