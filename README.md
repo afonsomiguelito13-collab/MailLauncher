@@ -4,19 +4,36 @@ An open-source Android Minecraft launcher project inspired by the architecture a
 
 MailLauncher aims to bring back the nostalgic feel of early Minecraft launchers while making it possible to explore Minecraft's older versions, starting with **Minecraft Alpha**.
 
-> MailLauncher is an independent community project. It is not affiliated with, endorsed by, or an official build of PojavLauncher or Mojang/Microsoft.
+> MailLauncher is an independent community project. It is not affiliated with, endorsed by, or an official build of PojavLauncher, Amethyst, or Mojang/Microsoft.
 
 ## Project goals
 
 - Build an Android launcher with Kotlin.
 - Recreate a classic, lightweight launcher interface inspired by older PojavLauncher designs.
-- Start with Minecraft Alpha versions, then progressively explore Infdev, Indev, Beta, and Release versions.
-- Investigate and integrate the required game runtime and native components.
+- Start with Minecraft Alpha versions, then progressively explore Indev, Infdev, Beta, and Release versions.
+- Install compatible Java runtimes inside the app.
+- Integrate the required game libraries, native runtime bridge, graphics, and audio components.
 - Keep the project source available for community inspection and contributions.
 
-## Status
+## Current status
 
-**Early development.** The first Android app shell and nostalgic home screen are in place. The version picker currently contains the Alpha profile. Minecraft's game runtime, downloads, and actual launching are not implemented yet.
+**Early development.**
+
+Implemented:
+- Native Android app shell and nostalgic home screen.
+- Initial Minecraft Alpha profile selector.
+- Java 8 ARM64 runtime download from the Amethyst OpenJDK runtime release.
+- SHA-256 and file-size verification before extraction.
+- Safe extraction into MailLauncher's private app storage.
+- Runtime status and download progress in the app.
+
+Not implemented yet:
+- Minecraft version metadata and game-file downloads.
+- Pack200 processing and the native JVM launch bridge.
+- LWJGL 2, graphics renderer, and audio integration.
+- Actual Minecraft launching.
+
+Installing Java is only one part of the launcher. **The current build cannot launch Minecraft yet.**
 
 ## Build from Termux
 
@@ -39,9 +56,17 @@ The debug APK is generated at:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Runtime download
+
+The current Java 8 ARM64 package is downloaded on demand from the [Amethyst OpenJDK build release](https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/tag/download_jre8). MailLauncher verifies the published SHA-256 digest before extracting it. The runtime is not bundled inside the APK.
+
+The first runtime manager build supports **ARM64 only**. Other Android CPU architectures are not enabled yet.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for runtime and dependency notices.
+
 ## Inspiration and acknowledgements
 
-MailLauncher takes inspiration from PojavLauncher's approach to running Minecraft Java Edition on Android. PojavLauncher is a separate project with its own contributors, source code, and license.
+MailLauncher takes inspiration from PojavLauncher's approach to running Minecraft Java Edition on Android. PojavLauncher and its successor projects are separate projects with their own contributors, source code, and licenses.
 
 If MailLauncher incorporates or modifies PojavLauncher code or other third-party components, their original copyright notices and license terms will be preserved. PojavLauncher is distributed under the **GNU LGPL v3.0**; consult its [license](https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/LICENSE) and the licenses of every dependency before copying, modifying, or redistributing code.
 
