@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.opengl.GLES20
+import android.opengl.Matrix
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.Gravity
@@ -18,6 +19,9 @@ import android.widget.TextView
 import android.widget.Toast
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -65,8 +69,9 @@ class GameActivity : Activity() {
         val waiting = TextView(this).apply {
             text = "A INICIAR OPENGL ES…"
             textSize = 14f
-            gravity = Gravity.CENTER
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             textAlignment = View.TEXT_ALIGNMENT_CENTER
+            setPadding(dp(18), dp(76), dp(18), 0)
             setTextColor(Color.rgb(190, 200, 214))
             setTypeface(typeface, Typeface.BOLD)
             setShadowLayer(dp(4).toFloat(), 0f, 1f, Color.BLACK)
@@ -145,24 +150,114 @@ class GameActivity : Activity() {
     private class FirstFrameRenderer(
         private val onFirstFrame: (String, String) -> Unit
     ) : GLSurfaceView.Renderer {
+        private val projection = FloatArray(16)
+        private val view = FloatArray(16)
+        private val model = FloatArray(16)
+        private val mvp = FloatArray(16)
+        private lateinit var vertices: FloatBuffer
+        private var program = 0
+        private var positionHandle = 0
+        private var colorHandle = 0
+        private var matrixHandle = 0
         private var reported = false
+        private var startTime = 0L
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-            GLES20.glClearColor(0.055f, 0.075f, 0.105f, 1f)
+            GLES20.glClearColor(0.42f, 0.68f, 0.91f, 1f)
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+            val vertex = compileShader(GLES20.GL_VERTEX_SHADER, VERTEX_SHADER)
+            val fragment = compileShader(GLES20.GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
+            program = GLES20.glCreateProgram()
+            GLES20.glAttachShader(program, vertex)
+            GLES20.glAttachShader(program, fragment)
+            GLES20.glLinkProgram(program)
+            val status = IntArray(1)
+            GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0)
+            if (status[0] == 0) throw IllegalStateException(GLES20.glGetProgramInfoLog(program))
+            GLES20.glDeleteShader(vertex)
+            GLES20.glDeleteShader(fragment)
+            positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
+            colorHandle = GLES20.glGetAttribLocation(program, "aColor")
+            matrixHandle = GLES20.glGetUniformLocation(program, "uMvp")
+            vertices = ByteBuffer.allocateDirect(CUBE_VERTICES.size * 4)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+                    put(CUBE_VERTICES)
+                    position(0)
+                }
+            startTime = System.nanoTime()
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
             GLES20.glViewport(0, 0, width, height)
+            val ratio = width.toFloat() / height.coerceAtLeast(1)
+            Matrix.frustumM(projection, 0, -ratio, ratio, -1f, 1f, 2f, 12f)
+            Matrix.setLookAtM(view, 0, 3.2f, 2.4f, 4.4f, 0f, 0f, 0f, 0f, 1f, 0f)
         }
 
         override fun onDrawFrame(gl: GL10?) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            val elapsed = (System.nanoTime() - startTime) / 1_000_000_000f
+            Matrix.setIdentityM(model, 0)
+            Matrix.rotateM(model, 0, elapsed * 24f, 0.25f, 1f, 0f)
+            Matrix.multiplyMM(mvp, 0, view, 0, model, 0)
+            Matrix.multiplyMM(mvp, 0, projection, 0, mvp, 0)
+            GLES20.glUseProgram(program)
+            vertices.position(0)
+            GLES20.glEnableVertexAttribArray(positionHandle)
+            GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 28, vertices)
+            vertices.position(3)
+            GLES20.glEnableVertexAttribArray(colorHandle)
+            GLES20.glVertexAttribPointer(colorHandle, 4, GLES20.GL_FLOAT, false, 28, vertices)
+            GLES20.glUniformMatrix4fv(matrixHandle, 1, false, mvp, 0)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, CUBE_VERTICES.size / 7)
+            GLES20.glDisableVertexAttribArray(positionHandle)
+            GLES20.glDisableVertexAttribArray(colorHandle)
             if (!reported) {
                 reported = true
                 val renderer = GLES20.glGetString(GLES20.GL_RENDERER) ?: "GPU desconhecida"
                 val version = GLES20.glGetString(GLES20.GL_VERSION) ?: "OpenGL ES"
                 onFirstFrame(renderer, version)
             }
+        }
+
+        private fun compileShader(type: Int, source: String): Int {
+            val shader = GLES20.glCreateShader(type)
+            GLES20.glShaderSource(shader, source)
+            GLES20.glCompileShader(shader)
+            val status = IntArray(1)
+            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+            if (status[0] == 0) throw IllegalStateException(GLES20.glGetShaderInfoLog(shader))
+            return shader
+        }
+
+        companion object {
+            private const val VERTEX_SHADER = """
+                uniform mat4 uMvp;
+                attribute vec3 aPosition;
+                attribute vec4 aColor;
+                varying vec4 vColor;
+                void main() {
+                    gl_Position = uMvp * vec4(aPosition, 1.0);
+                    vColor = aColor;
+                }
+            """
+            private const val FRAGMENT_SHADER = """
+                precision mediump float;
+                varying vec4 vColor;
+                void main() { gl_FragColor = vColor; }
+            """
+            private fun color(r: Float, g: Float, b: Float) = floatArrayOf(r, g, b, 1f)
+            private fun face(a: FloatArray, b: FloatArray, c: FloatArray, d: FloatArray, color: FloatArray): FloatArray {
+                fun v(p: FloatArray) = floatArrayOf(p[0], p[1], p[2], color[0], color[1], color[2], color[3])
+                return v(a) + v(b) + v(c) + v(a) + v(c) + v(d)
+            }
+            private val CUBE_VERTICES =
+                face(floatArrayOf(-1f,1f,1f), floatArrayOf(1f,1f,1f), floatArrayOf(1f,1f,-1f), floatArrayOf(-1f,1f,-1f), color(0.34f,0.72f,0.22f)) +
+                face(floatArrayOf(-1f,-1f,-1f), floatArrayOf(1f,-1f,-1f), floatArrayOf(1f,-1f,1f), floatArrayOf(-1f,-1f,1f), color(0.38f,0.24f,0.13f)) +
+                face(floatArrayOf(-1f,-1f,1f), floatArrayOf(1f,-1f,1f), floatArrayOf(1f,1f,1f), floatArrayOf(-1f,1f,1f), color(0.42f,0.55f,0.19f)) +
+                face(floatArrayOf(1f,-1f,-1f), floatArrayOf(-1f,-1f,-1f), floatArrayOf(-1f,1f,-1f), floatArrayOf(1f,1f,-1f), color(0.30f,0.43f,0.17f)) +
+                face(floatArrayOf(-1f,-1f,-1f), floatArrayOf(-1f,-1f,1f), floatArrayOf(-1f,1f,1f), floatArrayOf(-1f,1f,-1f), color(0.48f,0.30f,0.16f)) +
+                face(floatArrayOf(1f,-1f,1f), floatArrayOf(1f,-1f,-1f), floatArrayOf(1f,1f,-1f), floatArrayOf(1f,1f,1f), color(0.34f,0.21f,0.12f))
         }
     }
 
