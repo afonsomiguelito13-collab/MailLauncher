@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.mailauncher.app"
+    namespace = "com.maillauncher.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.mailauncher.app"
+        applicationId = "com.maillauncher.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
