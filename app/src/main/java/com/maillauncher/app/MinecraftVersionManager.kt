@@ -62,8 +62,11 @@ object MinecraftVersionManager {
                     }
                     onProgress(message)
                 }
-                check(sha1(temporary) == expectedSha1) { "A verificação SHA-1 falhou. O ficheiro foi rejeitado." }
-                if (target.exists()) target.delete()
+                if (sha1(temporary) != expectedSha1) {
+                    temporary.delete()
+                    error("A verificação SHA-1 falhou. O ficheiro foi rejeitado.")
+                }
+                if (target.exists()) check(target.delete()) { "Não foi possível substituir o cliente antigo." }
                 check(temporary.renameTo(target)) { "Não foi possível finalizar o ficheiro do jogo." }
                 File(versionDir, "$id.json").writeText(metadata.toString(2))
                 onProgress("Minecraft $id descarregado e verificado.")
