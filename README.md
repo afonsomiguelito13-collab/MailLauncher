@@ -16,7 +16,28 @@ MailLauncher aims to bring back the nostalgic feel of early Minecraft launchers 
 
 ## Status
 
-**Early development.** The project is being set up. Features, supported Minecraft versions, and device compatibility will be documented as they are implemented and tested. No playable build is promised yet.
+**Early development.** The first Android app shell and nostalgic home screen are in place. The version picker currently contains the Alpha profile. Minecraft's game runtime, downloads, and actual launching are not implemented yet.
+
+## Build from Termux
+
+The project uses Android SDK 36, Kotlin 2.4.21, Android Gradle Plugin 9.3.1, and a Gradle 9.7.0 wrapper.
+
+```bash
+git clone https://github.com/afonsomiguelito13-collab/MailLauncher.git
+cd MailLauncher
+
+export ANDROID_HOME="$HOME/android-sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+
+gradle wrapper --gradle-version 9.7.0
+./gradlew assembleDebug
+```
+
+The debug APK is generated at:
+
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
 
 ## Inspiration and acknowledgements
 
