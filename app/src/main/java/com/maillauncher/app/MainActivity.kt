@@ -10,7 +10,10 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(19, 23, 31)
@@ -18,6 +21,12 @@ class MainActivity : Activity() {
     private val accentColor = Color.rgb(91, 156, 235)
     private val primaryText = Color.rgb(240, 243, 248)
     private val secondaryText = Color.rgb(157, 169, 185)
+
+    private lateinit var javaStatus: TextView
+    private lateinit var javaProgress: ProgressBar
+    private lateinit var javaProgressText: TextView
+    private lateinit var installJavaButton: Button
+    private var installingJava = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,56 +36,174 @@ class MainActivity : Activity() {
     }
 
     private fun createHome(): View {
-        val root = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP
-            setPadding(dp(24), dp(34), dp(24), dp(24))
+            setPadding(dp(24), dp(34), dp(24), dp(28))
             setBackgroundColor(backgroundColor)
         }
 
-        root.addView(label("MAILLAUNCHER", 13, accentColor, true))
-        root.addView(space(34))
-        root.addView(label("Minecraft,\ncomo antigamente.", 30, primaryText, true))
-        root.addView(space(10))
-        root.addView(label("A tua viagem começa na era Alpha.", 15, secondaryText))
-        root.addView(space(34))
+        content.addView(label("MAILLAUNCHER", 13, accentColor, true))
+        content.addView(space(30))
+        content.addView(label("Minecraft,\ncomo antigamente.", 30, primaryText, true))
+        content.addView(space(10))
+        content.addView(label("A tua viagem começa na era Alpha.", 15, secondaryText))
+        content.addView(space(28))
 
-        val versionCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-            background = rounded(panelColor, 18)
-        }
-
+        val versionCard = card()
         versionCard.addView(label("PERFIL ATUAL", 11, secondaryText, true))
         versionCard.addView(space(14))
         versionCard.addView(label("MINECRAFT ALPHA", 21, primaryText, true))
         versionCard.addView(space(5))
         versionCard.addView(label("Versão selecionada", 14, secondaryText))
+        content.addView(versionCard)
+        content.addView(space(16))
 
-        root.addView(versionCard)
-        root.addView(space(18))
+        val runtimeCard = card()
+        runtimeCard.addView(label("COMPONENTES DO JOGO", 11, secondaryText, true))
+        runtimeCard.addView(space(14))
+        runtimeCard.addView(label("Java Runtime 8", 18, primaryText, true))
+        runtimeCard.addView(space(5))
+        runtimeCard.addView(label("ARM64 • pacote de aproximadamente 27 MB", 13, secondaryText))
+        runtimeCard.addView(space(12))
+
+        val installed = RuntimeManager.isJava8Installed(this)
+        javaStatus = label(
+            if (installed) "INSTALADO" else "AINDA NÃO INSTALADO",
+            12,
+            if (installed) Color.rgb(105, 205, 145) else secondaryText,
+            true
+        )
+        runtimeCard.addView(javaStatus)
+        runtimeCard.addView(space(10))
+
+        javaProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+        }
+        runtimeCard.addView(
+            javaProgress,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(6)
+            )
+        )
+        javaProgressText = label("", 12, secondaryText).apply {
+            visibility = View.GONE
+        }
+        runtimeCard.addView(space(6))
+        runtimeCard.addView(javaProgressText)
+
+        installJavaButton = Button(this).apply {
+            text = if (installed) "JAVA 8 INSTALADO" else "BAIXAR E INSTALAR JAVA 8"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(primaryText)
+            background = rounded(accentColor, 12)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { installJava8() }
+        }
+        runtimeCard.addView(space(12))
+        runtimeCard.addView(
+            installJavaButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(50)
+            )
+        )
+        runtimeCard.addView(space(16))
+        runtimeCard.addView(label("LWJGL 2  •  próximo componente", 13, secondaryText))
+        runtimeCard.addView(space(6))
+        runtimeCard.addView(label("OpenGL / áudio  •  integração por preparar", 13, secondaryText))
+        content.addView(runtimeCard)
+        content.addView(space(18))
 
         val versionsButton = Button(this).apply {
             text = "ESCOLHER VERSÃO"
             isAllCaps = false
             textSize = 14f
             setTextColor(primaryText)
-            background = rounded(accentColor, 12)
+            background = rounded(panelColor, 12)
             setPadding(dp(16), dp(8), dp(16), dp(8))
             setOnClickListener { showVersions() }
         }
-        root.addView(
+        content.addView(
             versionsButton,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(54)
+                dp(52)
             )
         )
 
-        root.addView(space(24))
-        root.addView(label("MAILLAUNCHER  •  0.1.0", 12, secondaryText))
+        content.addView(space(24))
+        content.addView(label("MAILLAUNCHER  •  0.2.0", 12, secondaryText))
 
-        return root
+        return ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+        }
+    }
+
+    private fun installJava8() {
+        if (installingJava) return
+        if (!android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+            Toast.makeText(this, "Este pacote Java está preparado para ARM64.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (RuntimeManager.isJava8Installed(this)) {
+            Toast.makeText(this, "Java 8 já está instalado.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        installingJava = true
+        installJavaButton.isEnabled = false
+        installJavaButton.text = "A INSTALAR…"
+        javaProgress.visibility = View.VISIBLE
+        javaProgress.isIndeterminate = true
+        javaProgressText.visibility = View.VISIBLE
+        javaStatus.text = "A PREPARAR INSTALAÇÃO"
+        javaStatus.setTextColor(accentColor)
+
+        RuntimeManager.installJava8(
+            context = this,
+            onProgress = { progress ->
+                runOnUiThread {
+                    javaProgressText.text = progress.message
+                    if (progress.percent >= 0) {
+                        javaProgress.isIndeterminate = false
+                        javaProgress.progress = progress.percent
+                    } else {
+                        javaProgress.isIndeterminate = true
+                    }
+                }
+            },
+            onComplete = { result ->
+                runOnUiThread {
+                    installingJava = false
+                    installJavaButton.isEnabled = true
+                    javaProgress.isIndeterminate = false
+                    javaProgress.visibility = View.GONE
+                    javaProgressText.visibility = View.GONE
+
+                    result.onSuccess {
+                        javaStatus.text = "JAVA 8 INSTALADO • ARM64"
+                        javaStatus.setTextColor(Color.rgb(105, 205, 145))
+                        installJavaButton.text = "JAVA 8 INSTALADO"
+                        Toast.makeText(this, "Java 8 instalado com sucesso!", Toast.LENGTH_LONG).show()
+                    }.onFailure { error ->
+                        javaStatus.text = "A INSTALAÇÃO FALHOU"
+                        javaStatus.setTextColor(Color.rgb(235, 120, 120))
+                        installJavaButton.text = "TENTAR NOVAMENTE"
+                        Toast.makeText(
+                            this,
+                            error.message ?: "Não foi possível instalar o Java.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        )
     }
 
     private fun showVersions() {
@@ -87,6 +214,12 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Fechar", null)
             .show()
+    }
+
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(20), dp(18), dp(20), dp(18))
+        background = rounded(panelColor, 18)
     }
 
     private fun label(
