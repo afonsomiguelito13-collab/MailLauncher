@@ -87,7 +87,7 @@ class GameActivity : Activity() {
         }
         root.addView(crouch)
 
-        val inventory = controlButton("E", "INVENTÁRIO", Gravity.TOP or Gravity.END, 14, 14) {
+        val inventory = controlButton("E", "INVENTÁRIO", Gravity.TOP or Gravity.END, 104, 14) {
             AlertDialog.Builder(this)
                 .setTitle("Inventário")
                 .setMessage("O inventário ficará disponível quando o motor do jogo estiver ligado.")
