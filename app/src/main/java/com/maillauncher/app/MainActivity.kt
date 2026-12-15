@@ -1,4 +1,4 @@
-package com.mailauncher.app
+package com.maillauncher.app
 
 import android.app.Activity
 import android.app.AlertDialog
