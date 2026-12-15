@@ -86,8 +86,13 @@ object RuntimeManager {
                     throw IOException("O pacote não contém os metadados do Java.")
                 }
                 val releaseInfo = releaseFile.readText()
-                if (!releaseInfo.contains("JAVA_VERSION=\\"1.8") ||
-                    !releaseInfo.contains("OS_ARCH=\\"aarch64")) {
+                val hasJava8 = releaseInfo.lineSequence().any {
+                    it.startsWith("JAVA_VERSION=") && it.contains("1.8")
+                }
+                val hasArm64 = releaseInfo.lineSequence().any {
+                    it.startsWith("OS_ARCH=") && it.contains("aarch64")
+                }
+                if (!hasJava8 || !hasArm64) {
                     throw IOException("O runtime não corresponde a Java 8 ARM64.")
                 }
 
