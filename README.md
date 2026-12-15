@@ -26,14 +26,16 @@ Implemented:
 - SHA-256 and file-size verification before extraction.
 - Safe extraction into MailLauncher's private app storage.
 - Runtime status and download progress in the app.
+- OpenGL ES 2.0 surface with GPU renderer detection and first-frame confirmation.
+- Landscape game screen with touch-control overlay.
 
 Not implemented yet:
 - Minecraft version metadata and game-file downloads.
 - Pack200 processing and the native JVM launch bridge.
-- LWJGL 2, graphics renderer, and audio integration.
+- Minecraft graphics renderer, LWJGL 2, and audio integration.
 - Actual Minecraft launching.
 
-Installing Java is only one part of the launcher. **The current build cannot launch Minecraft yet.**
+The OpenGL ES screen currently clears the display and reports the active GPU renderer. It is a graphics-surface test, not the Minecraft renderer. Installing Java and initializing OpenGL are only parts of the launcher. **The current build cannot launch Minecraft yet.**
 
 ## Build from Termux
 
