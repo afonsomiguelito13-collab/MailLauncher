@@ -16,7 +16,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
-import java.util.Locale
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.min
@@ -63,6 +62,16 @@ class GameActivity : Activity() {
     private fun createGameScreen(): View {
         val root = FrameLayout(this).apply { setBackgroundColor(background) }
 
+        val waiting = TextView(this).apply {
+            text = "A INICIAR OPENGL ES…"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            setTextColor(Color.rgb(190, 200, 214))
+            setTypeface(typeface, Typeface.BOLD)
+            setShadowLayer(dp(4).toFloat(), 0f, 1f, Color.BLACK)
+        }
+
         glSurface = GLSurfaceView(this).apply {
             setEGLContextClientVersion(2)
             setRenderer(FirstFrameRenderer { renderer, version ->
@@ -77,16 +86,6 @@ class GameActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
-
-        val waiting = TextView(this).apply {
-            text = "A INICIAR OPENGL ES…"
-            textSize = 14f
-            gravity = Gravity.CENTER
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
-            setTextColor(Color.rgb(190, 200, 214))
-            setTypeface(typeface, Typeface.BOLD)
-            setShadowLayer(dp(4).toFloat(), 0f, 1f, Color.BLACK)
-        }
         root.addView(waiting, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
