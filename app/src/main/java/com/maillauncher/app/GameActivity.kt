@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -14,17 +16,32 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Locale
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class GameActivity : Activity() {
     private val background = Color.rgb(13, 17, 24)
     private val accent = Color.rgb(91, 156, 235)
+    private var glSurface: GLSurfaceView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemUi()
         setContentView(createGameScreen())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        glSurface?.onResume()
+    }
+
+    override fun onPause() {
+        glSurface?.onPause()
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -46,13 +63,29 @@ class GameActivity : Activity() {
     private fun createGameScreen(): View {
         val root = FrameLayout(this).apply { setBackgroundColor(background) }
 
+        glSurface = GLSurfaceView(this).apply {
+            setEGLContextClientVersion(2)
+            setRenderer(FirstFrameRenderer { renderer, version ->
+                runOnUiThread {
+                    waiting.text = "OPENGL ES ATIVO\n$renderer\n$version\n\nÀ ESPERA DO RENDERIZADOR MINECRAFT"
+                    waiting.setTextColor(Color.rgb(190, 210, 235))
+                }
+            })
+            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+        }
+        root.addView(glSurface, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
         val waiting = TextView(this).apply {
-            text = "ESPERANDO PARA O MOTOR APRESENTAR\nA INTERFACE GRÁFICA OU O ECRÃ"
-            textSize = 15f
+            text = "A INICIAR OPENGL ES…"
+            textSize = 14f
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             setTextColor(Color.rgb(190, 200, 214))
             setTypeface(typeface, Typeface.BOLD)
+            setShadowLayer(dp(4).toFloat(), 0f, 1f, Color.BLACK)
         }
         root.addView(waiting, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -108,6 +141,30 @@ class GameActivity : Activity() {
             Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(14), 0) })
 
         return root
+    }
+
+    private class FirstFrameRenderer(
+        private val onFirstFrame: (String, String) -> Unit
+    ) : GLSurfaceView.Renderer {
+        private var reported = false
+
+        override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            GLES20.glClearColor(0.055f, 0.075f, 0.105f, 1f)
+        }
+
+        override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+            GLES20.glViewport(0, 0, width, height)
+        }
+
+        override fun onDrawFrame(gl: GL10?) {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            if (!reported) {
+                reported = true
+                val renderer = GLES20.glGetString(GLES20.GL_RENDERER) ?: "GPU desconhecida"
+                val version = GLES20.glGetString(GLES20.GL_VERSION) ?: "OpenGL ES"
+                onFirstFrame(renderer, version)
+            }
+        }
     }
 
     private fun controlButton(
@@ -172,7 +229,7 @@ class GameActivity : Activity() {
                     active = true
                     val x = event.x - width / 2f
                     val y = event.y - height / 2f
-                    val length = kotlin.math.sqrt(x * x + y * y)
+                    val length = sqrt(x * x + y * y)
                     val scale = if (length > radius) radius / length else 1f
                     dx = x * scale
                     dy = y * scale
