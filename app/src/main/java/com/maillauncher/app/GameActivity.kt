@@ -81,7 +81,7 @@ class GameActivity : Activity() {
             setEGLContextClientVersion(2)
             setRenderer(FirstFrameRenderer { renderer, version ->
                 runOnUiThread {
-                    waiting.text = "OPENGL ES ATIVO\n$renderer\n$version\n\nÀ ESPERA DO RENDERIZADOR MINECRAFT"
+                    waiting.text = "GPU: $renderer\n$version\nDEMO 3D • MOTOR MINECRAFT POR INTEGRAR"
                     waiting.setTextColor(Color.rgb(190, 210, 235))
                 }
             })
@@ -154,6 +154,7 @@ class GameActivity : Activity() {
         private val view = FloatArray(16)
         private val model = FloatArray(16)
         private val mvp = FloatArray(16)
+        private val viewModel = FloatArray(16)
         private lateinit var vertices: FloatBuffer
         private var program = 0
         private var positionHandle = 0
@@ -199,8 +200,8 @@ class GameActivity : Activity() {
             val elapsed = (System.nanoTime() - startTime) / 1_000_000_000f
             Matrix.setIdentityM(model, 0)
             Matrix.rotateM(model, 0, elapsed * 24f, 0.25f, 1f, 0f)
-            Matrix.multiplyMM(mvp, 0, view, 0, model, 0)
-            Matrix.multiplyMM(mvp, 0, projection, 0, mvp, 0)
+            Matrix.multiplyMM(viewModel, 0, view, 0, model, 0)
+            Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0)
             GLES20.glUseProgram(program)
             vertices.position(0)
             GLES20.glEnableVertexAttribArray(positionHandle)
