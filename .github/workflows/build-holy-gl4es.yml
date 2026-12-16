@@ -17,15 +17,25 @@ jobs:
       - name: Checkout MailLauncher
         uses: actions/checkout@v4
 
-      - name: Install Android SDK tools
-        uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK
+        shell: bash
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME}"
+          test -n "${ANDROID_HOME}"
+          test -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" || command -v sdkmanager
+          sdkmanager --version
 
       - name: Install pinned NDK
-        run: sdkmanager "ndk;27.2.12479018"
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;27.2.12479018"
+          test -x "${ANDROID_HOME}/ndk/27.2.12479018/ndk-build"
 
       - name: Build Holy GL4ES
+        shell: bash
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/27.2.12479018"
           chmod +x scripts/build-holy-gl4es-android.sh
           scripts/build-holy-gl4es-android.sh
 
