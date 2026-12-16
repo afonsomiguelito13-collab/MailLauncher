@@ -1,7 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
-APP_NAME="MailLauncher"
 SDK_ROOT="${ANDROID_HOME:-$HOME/android-sdk}"
 SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
 PROJECT_DIR="$HOME/MailLauncher"
@@ -40,14 +39,11 @@ log "A preparar as pastas do Android SDK..."
 mkdir -p "$SDK_ROOT"/{cmdline-tools,platform-tools,platforms,build-tools,licenses,ndk}
 mkdir -p "$HOME/.gradle/caches" "$HOME/.gradle/wrapper/dists"
 
-export JAVA_HOME="$PREFIX/lib/jvm/java-17"
+JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+export JAVA_HOME
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
 export PATH="$JAVA_HOME/bin:$SDK_ROOT/platform-tools:$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
-
-[ -x "$JAVA_HOME/bin/java" ] || JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
-export JAVA_HOME
-export PATH="$JAVA_HOME/bin:$PATH"
 
 log "A verificar Java e Git..."
 java -version
@@ -72,7 +68,7 @@ if ! grep -q '### MAILLAUNCHER ANDROID ENV ###' "$PROFILE"; then
   cat >> "$PROFILE" <<'ENVVARS'
 
 ### MAILLAUNCHER ANDROID ENV ###
-export JAVA_HOME="$PREFIX/lib/jvm/java-17"
+export JAVA_HOME="${JAVA_HOME}"
 export ANDROID_HOME="$HOME/android-sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
