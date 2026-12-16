@@ -2,8 +2,11 @@
 set -Eeuo pipefail
 
 APP_NAME="MailLauncher"
-SDK_ROOT="${ANDROID_HOME:-$HOME/android-sdk}"
-CACHE_DIR="$HOME/.cache/maillauncher-install"
+APP_DIR="$HOME/$APP_NAME"
+mkdir -p "$APP_DIR"
+cd "$APP_DIR"
+SDK_ROOT="${MAILLAUNCHER_ANDROID_HOME:-$APP_DIR/android-sdk}"
+CACHE_DIR="$APP_DIR/.cache/install"
 LOG_FILE="$CACHE_DIR/install.log"
 TOOLS_REVISION="9123335"
 TOOLS_ARCHIVE="commandlinetools-linux-${TOOLS_REVISION}_latest.zip"
@@ -162,17 +165,16 @@ configure_environment() {
   mkdir -p "$HOME/.gradle" "$SDK_ROOT"/{cmdline-tools,platforms,build-tools,platform-tools,licenses,ndk,cmake}
   touch "$profile"
 
-  if ! grep -q '^# >>> MAILLAUNCHER ANDROID ENV >>>$' "$profile"; then
-    cat >> "$profile" <<'ENV_BLOCK'
+  sed -i '/^# >>> MAILLAUNCHER ANDROID ENV >>>$/,/^# <<< MAILLAUNCHER ANDROID ENV <<<$/{d;}' "$profile"
+  cat >> "$profile" <<ENV_BLOCK
 
 # >>> MAILLAUNCHER ANDROID ENV >>>
 export JAVA_HOME="$PREFIX/lib/jvm/java-21-openjdk"
-export ANDROID_HOME="$HOME/android-sdk"
+export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:\$PATH"
 # <<< MAILLAUNCHER ANDROID ENV <<<
 ENV_BLOCK
-  fi
 
   if [ -x "$PREFIX/bin/aapt2" ]; then
     touch "$gradle_props"
@@ -213,6 +215,7 @@ printf '          MAILLAUNCHER INSTALLER\n'
 printf '==============================================\n'
 printf '%b' "$reset"
 printf 'Arquitetura: %s\n' "$(uname -m)"
+printf 'Pasta MailLauncher: %s\n' "$APP_DIR"
 printf 'SDK: %s\n' "$SDK_ROOT"
 printf 'Log: %s\n\n' "$LOG_FILE"
 
@@ -227,9 +230,11 @@ run_step "Verificar ferramentas instaladas" verify_installation
 
 printf '\n%b==============================================%b\n' "$green" "$reset"
 printf '%b  INSTALAÇÃO CONCLUÍDA%b\n' "$green" "$reset"
+printf 'Pasta MailLauncher: %s\n' "$APP_DIR"
 printf 'Android SDK: %s\n' "$SDK_ROOT"
 printf 'OpenJDK: %s\n' "$JAVA_HOME"
 printf 'Log: %s\n' "$LOG_FILE"
 printf '\nAbre uma nova sessão do Termux ou executa: source ~/.bashrc\n'
-printf 'Depois: cd ~/MailLauncher && ./gradlew assembleDebug\n'
+printf 'Os recursos do SDK ficam dentro de ~/MailLauncher/android-sdk.\n'
+printf 'O código-fonte do projeto deve estar na pasta ~/MailLauncher para usar ./gradlew assembleDebug.\n'
 printf '\nNota: o NDK oficial do Google inclui executáveis Linux x86_64; este instalador não os instala como se fossem ARM64. CMake, Ninja e Clang são instalados pelas versões nativas do Termux.\n'
