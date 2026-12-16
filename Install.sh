@@ -52,15 +52,15 @@ run_step() {
   shift
   local status
 
-  printf '\\n'
+  printf '\n'
   draw_progress "active" "$label"
   if "$@" >> "$LOG_FILE" 2>&1; then
     DONE_STEPS=$((DONE_STEPS + 1))
     draw_progress "done" "$label"
   else
     status=$?
-    printf '\\n%b[FALHOU]%b %s (código %s)\\n' "$red" "$reset" "$label" "$status" >&2
-    printf 'Últimas linhas do log (%s):\\n' "$LOG_FILE" >&2
+    printf '\n%b[FALHOU]%b %s (código %s)\n' "$red" "$reset" "$label" "$status" >&2
+    printf 'Últimas linhas do log (%s):\n' "$LOG_FILE" >&2
     tail -n 45 "$LOG_FILE" >&2 || true
     exit "$status"
   fi
