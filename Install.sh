@@ -110,7 +110,7 @@ install_packages() {
   # Recupera instalações interrompidas e mantém configs locais sem prompts interativos.
   apt_install --fix-broken install
   apt_install install \
-    git openjdk-21 curl wget unzip zip xz-utils \
+    git openjdk-21 gradle curl wget unzip zip xz-utils \
     coreutils findutils grep sed file make cmake ninja \
     clang lld ndk-sysroot pkg-config android-tools
 }
@@ -215,6 +215,7 @@ verify_installation() {
 
   java -version
   javac -version
+  gradle --version
   git --version
   cmake --version
   ninja --version
