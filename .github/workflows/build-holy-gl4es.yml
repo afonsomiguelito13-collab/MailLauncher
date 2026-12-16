@@ -17,16 +17,15 @@ jobs:
       - name: Checkout MailLauncher
         uses: actions/checkout@v4
 
-      - name: Install Android NDK
+      - name: Install Android SDK tools
         uses: android-actions/setup-android@v3
 
       - name: Install pinned NDK
         run: sdkmanager "ndk;27.2.12479018"
 
       - name: Build Holy GL4ES
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           chmod +x scripts/build-holy-gl4es-android.sh
           scripts/build-holy-gl4es-android.sh
 
