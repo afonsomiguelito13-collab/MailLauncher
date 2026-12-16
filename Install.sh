@@ -1,91 +1,233 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 
+APP_NAME="MailLauncher"
 SDK_ROOT="${ANDROID_HOME:-$HOME/android-sdk}"
-SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-PROJECT_DIR="$HOME/MailLauncher"
+CACHE_DIR="$HOME/.cache/maillauncher-install"
+LOG_FILE="$CACHE_DIR/install.log"
+TOOLS_REVISION="9123335"
+TOOLS_ARCHIVE="commandlinetools-linux-${TOOLS_REVISION}_latest.zip"
+TOOLS_URL="https://dl.google.com/android/repository/$TOOLS_ARCHIVE"
+TOOLS_SHA256="0bebf59339eaa534f4217f8aa0972d14dc49e7207be225511073c661ae01da0a"
+TOTAL_STEPS=7
+DONE_STEPS=0
 
-log() { printf '\n\033[1;36m[MailLauncher] %s\033[0m\n' "$*"; }
-die() { printf '\n[ERRO] %s\n' "$*" >&2; exit 1; }
-command -v pkg >/dev/null 2>&1 || die "Este instalador foi feito para Termux."
-[ "$(uname -m)" = "aarch64" ] || log "Arquitetura detetada: $(uname -m). O runtime Java do launcher tem suporte ARM64 nesta fase."
+mkdir -p "$CACHE_DIR"
+: > "$LOG_FILE"
 
-log "A atualizar os índices do Termux..."
-pkg update -y
+red='\033[1;31m'
+green='\033[1;32m'
+cyan='\033[1;36m'
+yellow='\033[1;33m'
+reset='\033[0m'
 
-log "A instalar ferramentas e OpenJDK 17..."
-pkg install -y \
-  git \
-  openjdk-17 \
-  curl \
-  wget \
-  unzip \
-  zip \
-  tar \
-  xz-utils \
-  coreutils \
-  findutils \
-  grep \
-  sed \
-  which \
-  file \
-  make \
-  cmake \
-  ninja \
-  clang \
-  pkg-config
+fail() {
+  printf '\n%b[ERRO]%b %s\n' "$red" "$reset" "$*" >&2
+  printf 'Log completo: %s\n' "$LOG_FILE" >&2
+  exit 1
+}
 
-log "A preparar as pastas do Android SDK..."
-mkdir -p "$SDK_ROOT"/{cmdline-tools,platform-tools,platforms,build-tools,licenses,ndk}
-mkdir -p "$HOME/.gradle/caches" "$HOME/.gradle/wrapper/dists"
+draw_progress() {
+  local active="$1"
+  local label="$2"
+  local filled=$((DONE_STEPS * 24 / TOTAL_STEPS))
+  local empty=$((24 - filled))
+  local bar=""
+  local i
 
-JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
-export JAVA_HOME
-export ANDROID_HOME="$SDK_ROOT"
-export ANDROID_SDK_ROOT="$SDK_ROOT"
-export PATH="$JAVA_HOME/bin:$SDK_ROOT/platform-tools:$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+  for ((i=0; i<filled; i++)); do bar+="#"; done
+  for ((i=0; i<empty; i++)); do bar+="-"; done
 
-log "A verificar Java e Git..."
-java -version
-git --version
+  printf '\r\033[K%b[%s]%b %3d%%  %s' "$cyan" "$bar" "$reset" "$((DONE_STEPS * 100 / TOTAL_STEPS))" "$label"
+  if [ "$active" = "done" ]; then
+    printf ' %bOK%b\n' "$green" "$reset"
+  fi
+}
 
-if [ ! -x "$SDKMANAGER" ]; then
-  die "Não encontrei sdkmanager em $SDKMANAGER. Instala primeiro as Android SDK Command-line Tools compatíveis com Termux e volta a executar Install.sh. O pacote oficial Linux pode incluir executáveis x86_64 que não correm nativamente em ARM64."
-fi
+run_step() {
+  local label="$1"
+  shift
+  local spinner='|/-\\'
+  local pid
+  local status
+  local tick=0
 
-log "A aceitar as licenças Android..."
-yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses || true
+  printf '\n'
+  "$@" >> "$LOG_FILE" 2>&1 &
+  pid=$!
 
-log "A instalar Android Platform 36 e Platform Tools..."
-"$SDKMANAGER" --sdk_root="$SDK_ROOT" \
-  "platform-tools" \
-  "platforms;android-36"
+  while kill -0 "$pid" 2>/dev/null; do
+    draw_progress "active" "$label ${spinner:tick%4:1}"
+    tick=$((tick + 1))
+    sleep 0.15
+  done
 
-log "A configurar variáveis de ambiente persistentes..."
-PROFILE="$HOME/.bashrc"
-touch "$PROFILE"
-if ! grep -q '### MAILLAUNCHER ANDROID ENV ###' "$PROFILE"; then
-  cat >> "$PROFILE" <<'ENVVARS'
+  if wait "$pid"; then
+    DONE_STEPS=$((DONE_STEPS + 1))
+    draw_progress "done" "$label"
+  else
+    status=$?
+    printf '\n%b[FALHOU]%b %s\n' "$red" "$reset" "$label" >&2
+    tail -n 35 "$LOG_FILE" >&2 || true
+    exit "$status"
+  fi
+}
 
-### MAILLAUNCHER ANDROID ENV ###
-export JAVA_HOME="${JAVA_HOME}"
+require_termux() {
+  command -v pkg >/dev/null 2>&1 || fail "Este instalador precisa de Termux."
+  [ "$(uname -m)" = "aarch64" ] || fail "Arquitetura não suportada por este setup: $(uname -m). É necessário ARM64/aarch64."
+  command -v curl >/dev/null 2>&1 || true
+}
+
+update_packages() {
+  pkg update -y
+}
+
+install_packages() {
+  pkg install -y \
+    git openjdk-21 curl wget unzip zip xz-utils \
+    coreutils findutils grep sed file make cmake ninja \
+    clang pkg-config android-tools
+}
+
+install_optional_android_tools() {
+  local package
+  local available=()
+  for package in aapt2 apksigner zipalign d8; do
+    if apt-cache show "$package" >/dev/null 2>&1; then
+      available+=("$package")
+    fi
+  done
+
+  if [ "${#available[@]}" -gt 0 ]; then
+    pkg install -y "${available[@]}"
+  else
+    printf 'Nenhum pacote Android auxiliar opcional foi encontrado nos índices atuais.\n'
+  fi
+}
+
+install_command_line_tools() {
+  local archive="$CACHE_DIR/$TOOLS_ARCHIVE"
+  local unpack="$CACHE_DIR/cmdline-tools-unpack"
+  local target="$SDK_ROOT/cmdline-tools/latest"
+
+  mkdir -p "$SDK_ROOT/cmdline-tools"
+  if [ ! -x "$target/bin/sdkmanager" ]; then
+    curl -fL --retry 3 --retry-all-errors --retry-delay 2 "$TOOLS_URL" -o "$archive"
+    printf '%s  %s\n' "$TOOLS_SHA256" "$archive" | sha256sum -c -
+    rm -rf "$unpack"
+    mkdir -p "$unpack"
+    unzip -q "$archive" -d "$unpack"
+    [ -x "$unpack/cmdline-tools/bin/sdkmanager" ] || {
+      echo "O arquivo oficial não contém cmdline-tools/bin/sdkmanager."
+      return 1
+    }
+    rm -rf "$target"
+    mv "$unpack/cmdline-tools" "$target"
+  fi
+
+  if command -v termux-fix-shebang >/dev/null 2>&1; then
+    termux-fix-shebang "$target/bin/"* || true
+  fi
+  chmod +x "$target/bin/"* 2>/dev/null || true
+}
+
+sdkmanager_path() {
+  printf '%s\n' "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+}
+
+install_android_platform() {
+  local sdkmanager
+  sdkmanager="$(sdkmanager_path)"
+  export JAVA_HOME
+  export ANDROID_HOME="$SDK_ROOT"
+  export ANDROID_SDK_ROOT="$SDK_ROOT"
+
+  set +o pipefail
+  yes | "$sdkmanager" --sdk_root="$SDK_ROOT" --licenses
+  set -o pipefail
+
+  "$sdkmanager" --sdk_root="$SDK_ROOT" "platforms;android-36"
+}
+
+configure_environment() {
+  local java_path
+  local java_home
+  local profile="$HOME/.bashrc"
+  local gradle_props="$HOME/.gradle/gradle.properties"
+
+  java_path="$(readlink -f "$(command -v java)")"
+  java_home="$(dirname "$(dirname "$java_path")")"
+
+  mkdir -p "$HOME/.gradle" "$SDK_ROOT"/{cmdline-tools,platforms,build-tools,platform-tools,licenses,ndk,cmake}
+  touch "$profile"
+
+  if ! grep -q '^# >>> MAILLAUNCHER ANDROID ENV >>>$' "$profile"; then
+    cat >> "$profile" <<'ENV_BLOCK'
+
+# >>> MAILLAUNCHER ANDROID ENV >>>
+export JAVA_HOME="$PREFIX/lib/jvm/java-21-openjdk"
 export ANDROID_HOME="$HOME/android-sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-ENVVARS
-fi
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+# <<< MAILLAUNCHER ANDROID ENV <<<
+ENV_BLOCK
+  fi
 
-log "A verificar o projeto..."
-if [ -d "$PROJECT_DIR/.git" ]; then
-  printf 'Projeto encontrado: %s\n' "$PROJECT_DIR"
-else
-  printf 'Projeto não encontrado em %s. Para o obter:\n' "$PROJECT_DIR"
-  printf 'git clone https://github.com/afonsomiguelito13-collab/MailLauncher.git "$PROJECT_DIR"\n'
-fi
+  if [ -x "$PREFIX/bin/aapt2" ]; then
+    touch "$gradle_props"
+    if ! grep -q '^android.aapt2FromMavenOverride=' "$gradle_props"; then
+      printf '\nandroid.aapt2FromMavenOverride=%s/bin/aapt2\n' "$PREFIX" >> "$gradle_props"
+    fi
+  fi
 
-log "Instalação base concluída."
-printf '\nJava: '; java -version 2>&1 | head -n 1
+  printf 'JAVA_HOME=%s\nANDROID_HOME=%s\n' "$java_home" "$SDK_ROOT" >> "$LOG_FILE"
+}
+
+verify_installation() {
+  export JAVA_HOME="$PREFIX/lib/jvm/java-21-openjdk"
+  export ANDROID_HOME="$SDK_ROOT"
+  export ANDROID_SDK_ROOT="$SDK_ROOT"
+  export PATH="$JAVA_HOME/bin:$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+
+  java -version
+  javac -version
+  git --version
+  cmake --version
+  ninja --version
+  clang --version
+  adb version
+  "$(sdkmanager_path)" --version
+
+  [ -f "$SDK_ROOT/platforms/android-36/android.jar" ] || {
+    echo "Android Platform 36 não foi encontrada."
+    return 1
+  }
+}
+
+printf '%b' "$cyan"
+printf '==============================================\n'
+printf '          MAILLAUNCHER INSTALLER\n'
+printf '==============================================\n'
+printf '%b' "$reset"
+printf 'Arquitetura: %s\n' "$(uname -m)"
 printf 'SDK: %s\n' "$SDK_ROOT"
-printf '\nPara compilar, entra na pasta do projeto e executa:\n'
-printf 'cd "$HOME/MailLauncher" && ./gradlew assembleDebug\n'
-printf '\nNota: este script prepara o ambiente Termux/SDK. Não instala um runtime Minecraft nem garante que ferramentas Android x86_64 funcionem nativamente em ARM64.\n'
+printf 'Log: %s\n\n' "$LOG_FILE"
+
+require_termux
+run_step "Atualizar repositórios Termux" update_packages
+run_step "Instalar OpenJDK 21 e ferramentas" install_packages
+run_step "Instalar auxiliares Android ARM64" install_optional_android_tools
+run_step "Descarregar Android Command-line Tools" install_command_line_tools
+run_step "Instalar Android SDK Platform 36" install_android_platform
+run_step "Configurar SDK, Gradle e ambiente" configure_environment
+run_step "Verificar ferramentas instaladas" verify_installation
+
+printf '\n%b==============================================%b\n' "$green" "$reset"
+printf '%b  INSTALAÇÃO CONCLUÍDA%b\n' "$green" "$reset"
+printf 'Android SDK: %s\n' "$SDK_ROOT"
+printf 'OpenJDK: %s\n' "$JAVA_HOME"
+printf 'Log: %s\n' "$LOG_FILE"
+printf '\nAbre uma nova sessão do Termux ou executa: source ~/.bashrc\n'
+printf 'Depois: cd ~/MailLauncher && ./gradlew assembleDebug\n'
+printf '\nNota: o NDK oficial do Google inclui executáveis Linux x86_64; este instalador não os instala como se fossem ARM64. CMake, Ninja e Clang são instalados pelas versões nativas do Termux.\n'
