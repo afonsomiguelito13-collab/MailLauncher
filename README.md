@@ -29,14 +29,18 @@ Implemented:
 - OpenGL ES 2.0 voxel-style rotating cube preview and GPU renderer detection.
 - Landscape game screen with touch-control overlay.
 - Official Minecraft Java version manifest lookup and SHA-1-verified download of the latest listed Alpha client JAR.
+- Reproducible Holy GL4ES Android ARM64 build script, pinned to upstream revision `43cebcb94efede09c1bd0dadb0c49a7b3cec3de5`.
+- GitHub Actions workflow that compiles the native library with Android NDK r27d and uploads it as a build artifact.
 
 Not implemented yet:
+- Packaging the compiled GL4ES artifact into normal APK builds.
+- EGL/context bridge and native renderer selection for Minecraft/LWJGL.
 - Complete Minecraft version installation, including all required libraries and runtime integration.
 - Pack200 processing and the native JVM launch bridge.
-- Minecraft graphics renderer, LWJGL 2, and audio integration.
+- LWJGL 2 and audio integration.
 - Actual Minecraft launching.
 
-The OpenGL ES screen currently renders a rotating voxel-style cube as a GPU test, not the Minecraft world renderer. The downloader retrieves only the official Alpha client JAR and its version metadata; required libraries, full runtime integration, and account authentication are not implemented. A valid Minecraft Java Edition licence is required to play. **The current build cannot launch Minecraft yet.**
+The OpenGL ES screen currently renders a rotating voxel-style cube as a GPU test, not the Minecraft world renderer. The GL4ES workflow currently builds a separate ARM64 native-library artifact; it does **not** connect GL4ES to the game yet. The downloader retrieves only the official Alpha client JAR and its version metadata; required libraries, full runtime integration, and account authentication are not implemented. A valid Minecraft Java Edition licence is required to play. **The current build cannot launch Minecraft yet.**
 
 ## Build from Termux
 
@@ -59,13 +63,31 @@ The debug APK is generated at:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
+### Build Holy GL4ES for Android ARM64
+
+The native build uses the official Android NDK, which requires a supported Linux x86_64 build host. The standard Google NDK host tools do not run natively in Termux on ARM64, so use the included GitHub Actions workflow:
+
+1. Open the repository's **Actions** tab.
+2. Select **Build Holy GL4ES (Android ARM64)**.
+3. Choose **Run workflow**.
+4. Download the `holy-gl4es-android-arm64` artifact after the workflow succeeds.
+
+To build on a supported Linux host with NDK r27d installed:
+
+```bash
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+scripts/build-holy-gl4es-android.sh
+```
+
+The script places the resulting library at `app/src/main/jniLibs/arm64-v8a/libgl4es_114.so`. This is a build step only: the app still needs an EGL/OpenGL bridge and LWJGL renderer integration before Minecraft can use it.
+
 ## Runtime download
 
 The current Java 8 ARM64 package is downloaded on demand from the [Amethyst OpenJDK build release](https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/tag/download_jre8). MailLauncher verifies the published SHA-256 digest before extracting it. The runtime is not bundled inside the APK.
 
 The first runtime manager build supports **ARM64 only**. Other Android CPU architectures are not enabled yet.
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for runtime and dependency notices.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [THIRD_PARTY_NOTICES_HOLY_GL4ES.txt](THIRD_PARTY_NOTICES_HOLY_GL4ES.txt) for runtime and dependency notices.
 
 ## Inspiration and acknowledgements
 
