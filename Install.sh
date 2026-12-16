@@ -80,6 +80,32 @@ apt_install() {
   DEBIAN_FRONTEND=noninteractive apt-get -y -o 'Dpkg::Options::=--force-confold' "$@"
 }
 
+ensure_java() {
+  if ! command -v java >/dev/null 2>&1; then
+    printf 'Java não encontrado. A tentar instalar OpenJDK 21...\\n'
+    apt_install install openjdk-21
+  fi
+
+  local java_bin
+  local java_real
+  java_bin="$(command -v java)" || {
+    echo "OpenJDK 21 não ficou disponível no PATH."
+    return 1
+  }
+  java_real="$(readlink -f "$java_bin")"
+  export JAVA_HOME
+  JAVA_HOME="$(dirname "$(dirname "$java_real")")"
+  export PATH="$JAVA_HOME/bin:$PREFIX/bin:$PATH"
+
+  if [ ! -x "$JAVA_HOME/bin/java" ]; then
+    printf 'JAVA_HOME inválido: %s\\n' "$JAVA_HOME"
+    return 1
+  fi
+
+  printf 'Java detetado: %s\\n' "$java_real"
+  java -version
+}
+
 install_packages() {
   # Recupera instalações interrompidas e mantém configs locais sem prompts interativos.
   apt_install --fix-broken install
@@ -138,7 +164,7 @@ sdkmanager_path() {
 install_android_platform() {
   local sdkmanager
   sdkmanager="$(sdkmanager_path)"
-  export JAVA_HOME
+  ensure_java
   export ANDROID_HOME="$SDK_ROOT"
   export ANDROID_SDK_ROOT="$SDK_ROOT"
 
@@ -155,8 +181,8 @@ configure_environment() {
   local profile="$HOME/.bashrc"
   local gradle_props="$HOME/.gradle/gradle.properties"
 
-  java_path="$(readlink -f "$(command -v java)")"
-  java_home="$(dirname "$(dirname "$java_path")")"
+  ensure_java
+  java_home="$JAVA_HOME"
 
   mkdir -p "$HOME/.gradle" "$SDK_ROOT"/{cmdline-tools,platforms,build-tools,platform-tools,licenses,ndk,cmake}
   touch "$profile"
@@ -183,7 +209,7 @@ ENV_BLOCK
 }
 
 verify_installation() {
-  export JAVA_HOME="$PREFIX/lib/jvm/java-21-openjdk"
+  ensure_java
   export ANDROID_HOME="$SDK_ROOT"
   export ANDROID_SDK_ROOT="$SDK_ROOT"
   export PATH="$JAVA_HOME/bin:$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
