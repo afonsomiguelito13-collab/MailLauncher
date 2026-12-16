@@ -82,7 +82,7 @@ apt_install() {
 
 ensure_java() {
   if ! command -v java >/dev/null 2>&1; then
-    printf 'Java não encontrado. A tentar instalar OpenJDK 21...\\n'
+    printf 'Java não encontrado. A tentar instalar OpenJDK 21...\n'
     apt_install install openjdk-21
   fi
 
@@ -98,11 +98,11 @@ ensure_java() {
   export PATH="$JAVA_HOME/bin:$PREFIX/bin:$PATH"
 
   if [ ! -x "$JAVA_HOME/bin/java" ]; then
-    printf 'JAVA_HOME inválido: %s\\n' "$JAVA_HOME"
+    printf 'JAVA_HOME inválido: %s\n' "$JAVA_HOME"
     return 1
   fi
 
-  printf 'Java detetado: %s\\n' "$java_real"
+  printf 'Java detetado: %s\n' "$java_real"
   java -version
 }
 
@@ -176,7 +176,6 @@ install_android_platform() {
 }
 
 configure_environment() {
-  local java_path
   local java_home
   local profile="$HOME/.bashrc"
   local gradle_props="$HOME/.gradle/gradle.properties"
@@ -191,7 +190,7 @@ configure_environment() {
   cat >> "$profile" <<ENV_BLOCK
 
 # >>> MAILLAUNCHER ANDROID ENV >>>
-export JAVA_HOME="$PREFIX/lib/jvm/java-21-openjdk"
+export JAVA_HOME="$java_home"
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:\$PATH"
