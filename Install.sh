@@ -87,13 +87,13 @@ install_packages() {
   pkg install -y \
     git openjdk-21 curl wget unzip zip xz-utils \
     coreutils findutils grep sed file make cmake ninja \
-    clang pkg-config android-tools
+    clang lld ndk-sysroot pkg-config android-tools
 }
 
 install_optional_android_tools() {
   local package
   local available=()
-  for package in aapt2 apksigner zipalign d8; do
+  for package in aapt aapt2 aidl apksigner zipalign d8; do
     if apt-cache show "$package" >/dev/null 2>&1; then
       available+=("$package")
     fi
@@ -163,13 +163,13 @@ configure_environment() {
   touch "$profile"
 
   if ! grep -q '^# >>> MAILLAUNCHER ANDROID ENV >>>$' "$profile"; then
-    cat >> "$profile" <<ENV_BLOCK
+    cat >> "$profile" <<'ENV_BLOCK'
 
 # >>> MAILLAUNCHER ANDROID ENV >>>
-export JAVA_HOME="\\$PREFIX/lib/jvm/java-21-openjdk"
-export ANDROID_HOME="$SDK_ROOT"
-export ANDROID_SDK_ROOT="\\$ANDROID_HOME"
-export PATH="\\$JAVA_HOME/bin:\\$ANDROID_HOME/cmdline-tools/latest/bin:\\$ANDROID_HOME/platform-tools:\\$PATH"
+export JAVA_HOME="$PREFIX/lib/jvm/java-21-openjdk"
+export ANDROID_HOME="$HOME/android-sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 # <<< MAILLAUNCHER ANDROID ENV <<<
 ENV_BLOCK
   fi
@@ -203,6 +203,8 @@ verify_installation() {
     echo "Android Platform 36 não foi encontrada."
     return 1
   }
+  command -v ndk-build >/dev/null 2>&1 || echo "Aviso: ndk-build não está disponível. O NDK oficial do Google não fornece host ARM64 para Termux."
+  command -v aapt2 >/dev/null 2>&1 || echo "Aviso: aapt2 nativo não foi encontrado; builds Android podem precisar de um pacote ARM64 adicional."
 }
 
 printf '%b' "$cyan"
