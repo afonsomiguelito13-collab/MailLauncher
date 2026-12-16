@@ -50,28 +50,18 @@ draw_progress() {
 run_step() {
   local label="$1"
   shift
-  local spinner='|/-\\'
-  local pid
   local status
-  local tick=0
 
-  printf '\n'
-  "$@" >> "$LOG_FILE" 2>&1 &
-  pid=$!
-
-  while kill -0 "$pid" 2>/dev/null; do
-    draw_progress "active" "$label ${spinner:tick%4:1}"
-    tick=$((tick + 1))
-    sleep 0.15
-  done
-
-  if wait "$pid"; then
+  printf '\\n'
+  draw_progress "active" "$label"
+  if "$@" >> "$LOG_FILE" 2>&1; then
     DONE_STEPS=$((DONE_STEPS + 1))
     draw_progress "done" "$label"
   else
     status=$?
-    printf '\n%b[FALHOU]%b %s\n' "$red" "$reset" "$label" >&2
-    tail -n 35 "$LOG_FILE" >&2 || true
+    printf '\\n%b[FALHOU]%b %s (código %s)\\n' "$red" "$reset" "$label" "$status" >&2
+    printf 'Últimas linhas do log (%s):\\n' "$LOG_FILE" >&2
+    tail -n 45 "$LOG_FILE" >&2 || true
     exit "$status"
   fi
 }
@@ -86,8 +76,14 @@ update_packages() {
   pkg update -y
 }
 
+apt_install() {
+  DEBIAN_FRONTEND=noninteractive apt-get -y -o 'Dpkg::Options::=--force-confold' "$@"
+}
+
 install_packages() {
-  pkg install -y \
+  # Recupera instalações interrompidas e mantém configs locais sem prompts interativos.
+  apt_install --fix-broken install
+  apt_install install \
     git openjdk-21 curl wget unzip zip xz-utils \
     coreutils findutils grep sed file make cmake ninja \
     clang lld ndk-sysroot pkg-config android-tools
@@ -103,7 +99,7 @@ install_optional_android_tools() {
   done
 
   if [ "${#available[@]}" -gt 0 ]; then
-    pkg install -y "${available[@]}"
+    apt_install install "${available[@]}"
   else
     printf 'Nenhum pacote Android auxiliar opcional foi encontrado nos índices atuais.\n'
   fi
